@@ -23,6 +23,11 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "scheduler.h"
+#include "software_timer.h"
+#include "traffic_light.h"
+#include "button.h"
+#include "global.h"
+#include "fsm_automatic.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -32,6 +37,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+/* Set to 1 to run Step 3.1/3.2 hardware verification (LD2 blink + 4-state traffic code sweep) */
+#define RUN_HW_TEST_STEP3 0
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -62,7 +69,9 @@ static void MX_TIM2_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+static void led_heartbeat_task(void) {
+    HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+}
 /* USER CODE END 0 */
 
 /**
@@ -98,6 +107,22 @@ int main(void)
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
   SCH_Init();
+  timer_init();
+  traffic_init();
+  button_init();
+  global_init();
+  fsm_automatic_init();
+
+#if RUN_HW_TEST_STEP3
+  SCH_Add_Task(led_heartbeat_task, 0U, 50U);       /* 500 ms heartbeat on LD2 (PA5) */
+  SCH_Add_Task(traffic_light_test_step, 0U, 200U); /* 2000 ms per (A, B) code: 00 -> 01 -> 10 -> 11 */
+#else
+  SCH_Add_Task(timer_run, 0U, 1U);                 /* 10 ms software timer tick */
+  SCH_Add_Task(button_read, 0U, 1U);               /* 10 ms button scan (weak stub until TV2 merges) */
+  SCH_Add_Task(fsm_automatic_run, 0U, 1U);         /* 10 ms automatic traffic FSM */
+  SCH_Add_Task(led_heartbeat_task, 0U, 50U);       /* 500 ms system-alive LED on PA5 */
+#endif
+
   HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
