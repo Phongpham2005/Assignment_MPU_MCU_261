@@ -21,6 +21,7 @@ __attribute__((weak)) void traffic_test_gpio_hook(TrafficRoad_t road, uint8_t bi
 #endif
 
 static TrafficColor_t road_color[2] = {TRAFFIC_OFF, TRAFFIC_OFF};
+static uint8_t        hw_test_code  = 0U;
 
 static uint8_t traffic_color_to_code(TrafficColor_t color) {
     switch (color) {
@@ -87,4 +88,14 @@ TrafficColor_t traffic_get(TrafficRoad_t road) {
         return road_color[1];
     }
     return TRAFFIC_OFF;
+}
+
+void traffic_light_test_step(void) {
+    traffic_write_raw_code(ROAD_1, hw_test_code);
+    traffic_write_raw_code(ROAD_2, hw_test_code);
+    hw_test_code = (hw_test_code + 1U) & 0x03U;
+}
+
+uint8_t traffic_light_get_test_code(void) {
+    return (hw_test_code + 3U) & 0x03U;
 }

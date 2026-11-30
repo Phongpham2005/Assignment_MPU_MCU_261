@@ -36,4 +36,8 @@ void           traffic_set(TrafficRoad_t road, TrafficColor_t color);
 void           traffic_set_both(TrafficColor_t road1_color, TrafficColor_t road2_color);
 TrafficColor_t traffic_get(TrafficRoad_t road);
 
+/* Step 3.2 hardware verification: cycles raw codes 00 -> 01 -> 10 -> 11 */
+void           traffic_light_test_step(void);
+uint8_t        traffic_light_get_test_code(void);
+
 #endif /* INC_TRAFFIC_LIGHT_H_ */
