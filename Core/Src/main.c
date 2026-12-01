@@ -22,6 +22,16 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "scheduler.h"
+#include "software_timer.h"
+#include "button.h"
+#include "traffic_light.h"
+#include "dht20.h"
+#include "lcd.h"
+#include "fsm_automatic.h"
+#include "fsm_manual.h"
+#include "fsm_tuning.h"
+#include "hw_test.h"
 
 /* USER CODE END Includes */
 
@@ -32,6 +42,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+/* 1 = chay chuong trinh kiem thu phan cung (Buoc 3 cua de bai), 0 = chay he thong den giao thong */
+#define HW_TEST   0
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -62,6 +74,20 @@ static void MX_TIM2_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+/* Task 0.5 s: nhay LED PA5 de biet scheduler dang chay */
+void task_blink_led(void)
+{
+  HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+}
+
+/* Task 2 s: gui lenh do cho DHT20, roi dang ky task ONE-SHOT doc ket qua sau 100 ms.
+   Nho vay khong task nao phai dung cho cam bien (khong dung HAL_Delay). */
+void task_read_sensor(void)
+{
+  dht20_start();
+  SCH_Add_Task(dht20_read, 10, 0);
+}
 
 /* USER CODE END 0 */
 
@@ -97,6 +123,28 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  /* An toan: luon giu SWD bat (chi tat JTAG) de mach nap lai duoc,
+     ke ca khi SYS -> Debug trong .ioc bi cau hinh sai */
+  __HAL_AFIO_REMAP_SWJ_NOJTAG();
+
+  traffic_init();
+  lcd_init();
+#if HW_TEST
+  hw_test_run();                              /* khong bao gio tro ve */
+#endif
+  dht20_init();
+
+  /* DELAY va PERIOD tinh bang tick, 1 tick = 10 ms */
+  SCH_Init();
+  SCH_Add_Task(timer_run,         0,   1);    /* 10 ms : software timer        */
+  SCH_Add_Task(button_reading,    0,   1);    /* 10 ms : doc nut, chong doi    */
+  SCH_Add_Task(fsm_automatic_run, 0,   1);    /* 10 ms : che do tu dong        */
+  SCH_Add_Task(fsm_manual_run,    0,   1);    /* 10 ms : che do bang tay       */
+  SCH_Add_Task(fsm_tuning_run,    0,   1);    /* 10 ms : che do chinh thoi gian */
+  SCH_Add_Task(lcd_update,        0,   1);    /* 10 ms : day bo dem ra LCD     */
+  SCH_Add_Task(task_read_sensor,  50,  200);  /* 2 s   : do nhiet do, do am    */
+  SCH_Add_Task(task_blink_led,    0,   50);   /* 0.5 s : LED bao hieu          */
+
   HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
@@ -107,6 +155,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    SCH_Dispatch_Tasks();
   }
   /* USER CODE END 3 */
 }
@@ -324,6 +373,15 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+/* Ngat TIM2 moi 10 ms: chi cap nhat scheduler, moi viec khac chay trong while(1) */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2)
+  {
+    SCH_Update();
+  }
+}
 
 /* USER CODE END 4 */
 
